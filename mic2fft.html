@@ -1806,9 +1806,9 @@ let HistoryZoomRateMax = 10;//描画位置のズーム率最大
 let spectrumHistoryMaxSize = Math.max(fftCanvas.width, fftCanvas.height);
 let spectrumContrast = 0;//カラーマップコントラスト、0が中央
 let spectrumContrastMax = 4;//カラーマップコントラストの最大絶対値
-const historyHLAlphaDefault = 0.4;//横線の透明度
+const historyHLAlphaDefault = 0.25;//横線の透明度
 let historyHLAlpha = historyHLAlphaDefault;//横線の透明度
-const historyVLAlphaDefault = 0.4;//縦線の透明度
+const historyVLAlphaDefault = 0.25;//縦線の透明度
 let historyVLAlpha = historyVLAlphaDefault;//縦線の透明度
 let copyContrast = 100;//コントラスト
 const copyContrastMax = 3000;//コントラスト
@@ -3459,6 +3459,8 @@ function doubleTap(e) {//ダブルタップ
           requestAnimationFrame(() => { dragRect.classList.remove("active"); dragRect.classList.add('fadeout'); });//表示したらすぐ消す
         });
         targetFreq = targetFreqDefault;//波形表示のターゲット周波数
+        targetSampleLength = Math.round(ctxSampleRate / targetFreq);
+        makeWaveViewCoeff();
         drawFftOverLay();//グリッド線を更新
         updateFlyInfo(`モニタ周波数\n${targetFreq.toFixed(0)} Hz`, fftCanvas.width * 0.5, fftCanvas.height * 0.5);
         requestAnimationFrame(() => {
@@ -8266,6 +8268,152 @@ function cubicSpline(n, y) {//スプライン
       return peak[i];
       break;
     }
+  };
+}
+function createPeriodicSpline(points) {//カラー帯用のループ型スプライン
+
+  const TWO_PI = Math.PI * 2;
+  const n = points.length;
+
+  if (n < 3) {
+    throw new Error("At least 3 points required");
+  }
+
+  // 角度を0～2πに正規化してソート
+  const p = points.map(v => ({
+    theta: ((v.theta % TWO_PI) + TWO_PI) % TWO_PI,
+    r: v.r
+  }));
+
+  p.sort((a, b) => a.theta - b.theta);
+
+  // 角度の重複チェック
+  for (let i = 1; i < n; i++) {
+    if (p[i].theta - p[i-1].theta < 1e-10) {
+      throw new Error("Duplicate angles");
+    }
+  }
+
+  // 区間幅
+  const h = new Float64Array(n);
+
+  for (let i = 0; i < n - 1; i++) {
+    h[i] = p[i+1].theta - p[i].theta;
+  }
+
+  h[n-1] = p[0].theta + TWO_PI - p[n-1].theta;
+
+  // 連立方程式 A * M = B
+  // M = 各点の2階微分
+  const A = Array.from({length:n}, () => new Float64Array(n));
+  const B = new Float64Array(n);
+
+  for (let i = 0; i < n; i++) {
+
+    const prev = (i + n - 1) % n;
+    const next = (i + 1) % n;
+
+    const hp = h[prev];
+    const hn = h[i];
+
+    A[i][prev] += hp;
+    A[i][i]    += 2 * (hp + hn);
+    A[i][next] += hn;
+
+    B[i] = 6 * (
+      (p[next].r - p[i].r) / hn
+      - (p[i].r - p[prev].r) / hp
+    );
+  }
+
+  // ガウス消去法で連立方程式を解く
+  for (let i = 0; i < n; i++) {
+
+    // ピボット選択
+    let maxRow = i;
+
+    for (let j = i + 1; j < n; j++) {
+      if (Math.abs(A[j][i]) > Math.abs(A[maxRow][i])) {
+        maxRow = j;
+      }
+    }
+
+    // 行入れ替え
+    [A[i], A[maxRow]] = [A[maxRow], A[i]];
+    [B[i], B[maxRow]] = [B[maxRow], B[i]];
+
+    const pivot = A[i][i];
+
+    if (Math.abs(pivot) < 1e-12) {
+      throw new Error("Singular matrix");
+    }
+
+    // ピボット行を正規化
+    for (let j = i + 1; j < n; j++) {
+      A[i][j] /= pivot;
+    }
+
+    B[i] /= pivot;
+    A[i][i] = 1;
+
+    // 他の行を消去
+    for (let k = 0; k < n; k++) {
+      if (k === i) continue;
+
+      const factor = A[k][i];
+
+      for (let j = i + 1; j < n; j++) {
+        A[k][j] -= factor * A[i][j];
+      }
+
+      B[k] -= factor * B[i];
+      A[k][i] = 0;
+    }
+  }
+
+  const M = B;
+
+  // 角度 → 半径 の関数を返す
+  return function(theta) {
+
+    // 角度を最初の点を基準に正規化
+    theta = p[0].theta
+          + ((theta - p[0].theta) % TWO_PI + TWO_PI) % TWO_PI;
+
+    // 区間検索
+    let i = n - 1;
+
+    for (let j = 0; j < n - 1; j++) {
+      if (theta < p[j+1].theta) {
+        i = j;
+        break;
+      }
+    }
+
+    const next = (i + 1) % n;
+
+    let x = theta - p[i].theta;
+
+    if (i === n - 1) {
+      // 最後から最初への区間
+      if (theta < p[i].theta) {
+        x += TWO_PI;
+      }
+    }
+
+    const hi = h[i];
+    const t = x / hi;
+
+    const r =
+      (1 - t) * p[i].r
+      + t * p[next].r
+      + hi * hi / 6 * (
+          ((1 - t) ** 3 - (1 - t)) * M[i]
+          + (t ** 3 - t) * M[next]
+        );
+
+    // 半径が負にならないようにする
+    return Math.max(0, r);
   };
 }
 function makeBitRevTable() {//ビット回転テーブル作成
