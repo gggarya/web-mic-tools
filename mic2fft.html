@@ -1981,6 +1981,7 @@ let fftAveCountDown = 0;
 const fftStDelayDefault = tapAfterWait;//タップや無音区間の影響を避けるための開始時のディレイ
 let fftStDelay = fftStDelayDefault;//タップや無音区間の影響を避けるための開始時のディレイ
 let fftNextTime = 0;//開始時間
+let onDelay = false;//ディレイ中フラグ
 const fftIntervalRateDefault = 1.01;
 let fftIntervalRate = fftIntervalRateDefault;
 let fftInterval = 0;//インターバル
@@ -5254,6 +5255,11 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
       break;
     case 'averageReset'://平均回数リセット
       fftAveCountDown = fftAveNumSetting; 
+      if (fftModeName[fftMode] === "average") {//今のモードがアベレージ
+        loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;//テキスト更新
+      }
+      console.log("test");
+      hidePopupPlayMenu();
       break;
     case 'fftAveNumSetting':
       keyInputDivSetting.labelTxt = "平均回数";
@@ -7317,6 +7323,7 @@ async function start() {//ストリーム取得開始とアニメーションス
     fftViewIsDirty = true;//ｆｆｔ領域の表示用
     if (fftAveCountDown <= 0) fftAveCountDown = fftAveNumSetting;//平均回数をセット
     fftNextTime = tmpNow + fftStDelay;
+    onDelay = true;
     rewindUpdateTime = tmpNow;
 
     switch (fftMode) {//初期パラメ
@@ -7420,8 +7427,9 @@ function animateByCtx(now) {//アニメーションループ
     case 1://average
       if (fftNextTime < now) {
         fftModeAve(now);
+        onDelay = false;
       } else {
-        if (fftAveCountDown === fftAveNumSetting) {
+        if (onDelay) {
           loadingTxt.textContent = `ディレイ : ${(Math.round((fftNextTime - now) * 0.01) * 0.1).toFixed(1)} Sec`;
         }
       }
