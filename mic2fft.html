@@ -667,6 +667,8 @@
   <div data-action="average">ｎ回平均</div>
   <div data-action="trigger">１回のみトリガ</div>
   <hr  style="border: none; border-top: 0.5px solid #666; margin: 0px 0px;">
+  <div data-action="averageReset">回数リセット</div>
+  <hr  style="border: none; border-top: 0.5px solid #666; margin: 0px 0px;">
   <div data-action="popupWindowMenu">窓：ブラウザの　<span>›</span></div>
   <div data-action="fftSize">ＦＦＴサイズ<span>›</span></div>
   <div data-action="fftSmoothing">変動の平滑化　<span>›</span></div>
@@ -5204,7 +5206,7 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
       overlayPlay.classList.remove("nudge");//読み込み時についている波紋を取り除く
       overlayPlay.classList.add("average");//A
       overlayPlay.classList.remove("trigger");//T
-      loadingTxt.textContent = `0 / ${fftAveNumSetting}`;
+      loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;
       loadingDiv.classList.remove("hidden");//テキスト
       if (rafId && fftModeName[fftMode] !== "average") {//動いている最中にアベレージに変更した
         const tmpNow = performance.now();
@@ -5250,6 +5252,9 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
     case 'fftSmoothing':
       showSmoothingMenu(subMenuX, e.clientY);
       break;
+    case 'averageReset'://平均回数リセット
+      fftAveCountDown = fftAveNumSetting; 
+      break;
     case 'fftAveNumSetting':
       keyInputDivSetting.labelTxt = "平均回数";
       keyInputDivSetting.labelSubTxt = "";
@@ -5260,14 +5265,13 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
       keyInputDivSetting.lwrLimit = 1;
       keyInputDivSetting.digit = 0;
       keyInputDivSetting.onConfirm = (value) => {
+        const addNum = value - fftAveNumSetting;//変化量
         fftAveNumSetting = value;//値セット
-        if (rafId && fftModeName[fftMode] === "average") {//動いている時に変えちゃった
-          if (fftAveCountDown > fftAveNumSetting) {//現在のカウントより小さくしちゃった
-            const tmpNow = performance.now();
-            fftNextTime = tmpNow + fftStDelay;
-            fftAveCountDown = fftAveNumSetting;//これで次回が初回になると思う
-          }
+        if (fftModeName[fftMode] === "average") {//今のモードがアベレージ
+          fftAveCountDown += addNum;//現在のカウントも変える
+          loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;//テキスト更新
         }
+        hidePopupInputDiv();//テンキーを閉じる
       };
       showPopupInputDiv(e.clientX, e.clientY);
       hidePopupPlayMenu();
@@ -7087,7 +7091,7 @@ overlayPlay.addEventListener('pointerup', (e) => {//再生ボタンを離した
           break;
         case 'average':
           loadingSpinner.classList.remove("hidden");//スピナー
-          loadingTxt.textContent = `0 / ${fftAveNumSetting}`;
+          loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;
           break;
         case 'trigger':
           loadingSpinner.classList.remove("hidden");//スピナー
@@ -7311,7 +7315,7 @@ async function start() {//ストリーム取得開始とアニメーションス
     waveViewIsDirty = true;//波形領域の表示用
     historyViewIsDirty = true;//ヒストリー領域の表示用
     fftViewIsDirty = true;//ｆｆｔ領域の表示用
-    fftAveCountDown = fftAveNumSetting;//平均回数をセット
+    if (fftAveCountDown <= 0) fftAveCountDown = fftAveNumSetting;//平均回数をセット
     fftNextTime = tmpNow + fftStDelay;
     rewindUpdateTime = tmpNow;
 
@@ -7518,8 +7522,8 @@ function fftModeAve(now) {
   previousNow[previousNowIndex] = now;//fps確認用
   previousNowIndex = (previousNowIndex + 1);// % previousNow.length;
   if (previousNowIndex >= previousNow.length) previousNowIndex -= previousNow.length;
-  const fps = 1000 / (now - longTimeAgo) * previousNow.length;
-  infoRect.textContent = `fps : ${fps.toFixed(1)}`; 
+//  const fps = 1000 / (now - longTimeAgo) * previousNow.length;
+//  infoRect.textContent = `fps : ${fps.toFixed(1)}`; 
 }
 function triggerCheckPeakLabel() {
     let labelMax = -Infinity;
