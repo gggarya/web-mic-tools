@@ -660,6 +660,7 @@
     <span data-action="snapMenu" style="display: flax; transform: scaleX(0.75); transform-origin: left; width: 5ch;">スナップショット</span>
     　<span>↗</span>
   </div>
+  <div data-action="levelMeterVisible">メーター表示</div>
   <div data-action="resetDrawMinY">最大線リセット</div>
 </div>
 <div id="popupPlayMenu" class="menu hidden"><!--▶-->
@@ -727,6 +728,11 @@
   <div data-action="888">Ａ特性</div>
   <div data-action="555">平均を0dBに</div>
   <div data-action="556">底を0dBに</div>
+</div>
+<div id="popupLevelMeterMenu" class="menu hidden" style="text-align: center;">
+  <div data-action="fftTriggerdB">トリガー　<span>🔢</span></div>
+  <hr style="border: none; border-top: 0.5px solid #666; margin: 0px 0px;">
+  <div data-action="levelMeterVisible">メーター表示</div>
 </div>
 <div id="popupSizeMenu" class="menu hidden" style="text-align: right;">
   <div style="border: 0px solid #555; margin: 0px 2px; padding: 0px; white-space: nowrap;">
@@ -1416,8 +1422,7 @@ const popupSdftOffMenu = document.getElementById('popupSdftOffMenu');//wave領�
 const popupWindowMenu = document.getElementById('popupWindowMenu');//窓関数選択
 const popupColorBarMenu = document.getElementById('popupColorBarMenu');//カラーバーメニュー
 const popupInfoTxtMenu = document.getElementById('popupInfoTxtMenu');//インフォメーションテキストメニュー
-
-
+const popupLevelMeterMenu = document.getElementById('popupLevelMeterMenu');
 
 const dragRect = document.getElementById("dragRect");
 const dragRect2 = document.getElementById("dragRect2");
@@ -1977,7 +1982,7 @@ let fftMode = 0;//live, ave, trig
 const fftModeName = ["live", "average", "trigger"];
 const fftAveNumSettingDefault = 50;
 let fftAveNumSetting = fftAveNumSettingDefault;
-let fftAveCountDown = 0;
+let fftAveCountDown = fftAveNumSetting;
 const fftStDelayDefault = tapAfterWait;//タップや無音区間の影響を避けるための開始時のディレイ
 let fftStDelay = fftStDelayDefault;//タップや無音区間の影響を避けるための開始時のディレイ
 let fftNextTime = 0;//開始時間
@@ -3562,8 +3567,8 @@ function doubleTap(e) {//ダブルタップ
           const rectW = 0.3 * dpr;
           const decibelToY = fftViewH / (viewMaxDecivel - viewMinDecivel);
           const rectY = fftViewZeroY + (viewMaxDecivel - fftTriggerdB) * decibelToY;
-          dragRect2.style.backgroundColor = "hsla(60, 100%, 50%, 0.7)";
-          dragRect2.style.borderColor = "hsla(60, 100%, 50%, 0.2)";
+          dragRect2.style.backgroundColor = "rgba(256, 96, 64, 1.0)";
+          dragRect2.style.borderColor = "rgba(256, 96, 64, 0.5)";
           updateDragRect(dragRect2, 0, rectY - rectW, fftCanvas.width, rectW + rectW);//操作エリアの表示
           requestAnimationFrame(() => {
             requestAnimationFrame(() => { dragRect2.classList.remove("active"); dragRect2.classList.add('fadeout'); });//表示したらすぐ消す
@@ -3914,6 +3919,7 @@ function showMenu(x, y) {//ポップアップ表示
 //      case "separator2lwrCenter":
       case "separator2lwr":
       case "fft":
+      case "fftL":
         showPopupViewFftMenu(x, y);
         break;
       case "separator1lwr":
@@ -3936,6 +3942,9 @@ function showMenu(x, y) {//ポップアップ表示
         break;
       case "menu":
         showPopupRepMenu(x, y);
+        break;
+      case "levelMeter"://レベルメーター#########################################################################
+        showPopupLevelMeterMenu(x, y);
         break;
       default:
 
@@ -4219,6 +4228,12 @@ function showPopupViewFftMenu(x, y) {//メニュー表示
   popupViewFftMenu.style.left = `${x}px`;
   popupViewFftMenu.style.top  = `${Math.max(0, y - rect.height * 0.37)}px`;
   popupViewFftMenu.querySelector('[data-action="fps4Fft"]').innerHTML = `最大fps：${fps4Fft} <span>🔢</span>`;
+  if (levelMeterVisible) {
+    popupViewFftMenu.querySelector('[data-action="levelMeterVisible"]').classList.add('checked');
+  } else {
+    popupViewFftMenu.querySelector('[data-action="levelMeterVisible"]').classList.remove('checked');
+  }
+
   fitMenuInViewportAndRemoveHide(popupViewFftMenu);//✔した状態でフィット
 }
 function showPopupPeakScanRangeMenu(x, y) {//メニュー表示
@@ -4294,6 +4309,20 @@ function showInfoTxtMenu(x, y) {//メニュー表示
     if (item.dataset.action === "levelRmsVisible" && levelRmsVisible) item.classList.add('checked');//有効の時は✔
   });
 }
+function showPopupLevelMeterMenu(x, y) {//プレイメニュー表示
+  popupLevelMeterMenu.style.visibility = "hidden";//まだ隠す
+  popupLevelMeterMenu.classList.remove('hidden');
+  const rect = popupLevelMeterMenu.getBoundingClientRect();
+  popupLevelMeterMenu.style.left = `${x}px`;
+  popupLevelMeterMenu.style.top  = `${Math.max(0, y - rect.height * 0.37)}px`;
+  popupLevelMeterMenu.querySelectorAll('div').forEach(item => {
+    item.classList.remove('checked');//それ以外は外す
+    if (item.dataset.action === "levelMeterVisible" && levelMeterVisible) item.classList.add('checked');//有効の時は✔
+  });
+  popupLevelMeterMenu.querySelector('[data-action="fftTriggerdB"]').innerHTML = `トリガdB：${fftTriggerdB.toFixed(1)} <span>🔢</span>`;
+  fitMenuInViewportAndRemoveHide(popupLevelMeterMenu);
+}
+
 
 let keyInputDivSetting = {//キー入力用変数
   nowValue: 0,
@@ -4693,6 +4722,7 @@ function hidePopupPlayOtherMenu() { popupPlayOtherMenu.classList.add('hidden');}
 function hidePopupSdftOffMenu() { popupSdftOffMenu.classList.add('hidden');}//ポップアップ消去
 function hidePopupWindowMenu() { popupWindowMenu.classList.add('hidden');}//ポップアップ消去
 function hidePopupInfoTxtMenu() { popupInfoTxtMenu.classList.add('hidden');}//ポップアップ消去
+function hidePopupLevelMeterMenu() { popupLevelMeterMenu.classList.add('hidden');}//ポップアップ消去
 
 function hidePopupInputDiv() {
   if (inputDivPushedAction) {//押したボタンを戻す
@@ -4739,6 +4769,7 @@ function hideByOuterDown (e) {//外をクリックしたときに閉じる
   if (!popupSdftOffMenu.contains(e.target)) { hidePopupSdftOffMenu(); }
   if (!popupWindowMenu.contains(e.target)) { hidePopupWindowMenu(); }
   if (!popupInfoTxtMenu.contains(e.target)) { hidePopupInfoTxtMenu(); }
+  if (!popupLevelMeterMenu.contains(e.target)) { hidePopupLevelMeterMenu(); }
   
 //  if (!popupInputDiv.contains(e.target)) { hidePopupInputDiv();}
 }
@@ -5278,11 +5309,9 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
       keyInputDivSetting.digit = 0;
       keyInputDivSetting.onConfirm = (value) => {
         const addNum = value - fftAveNumSetting;//変化量
-        const previousNumSetting = fftAveNumSetting;
         fftAveNumSetting = value;//値セット
+        fftAveCountDown += addNum;//現在のカウントも変える
         if (fftModeName[fftMode] === "average") {//今のモードがアベレージ
-          if (previousNumSetting === fftAveCountDown) fftAveCountDown = fftAveNumSetting;
-          else fftAveCountDown += addNum;//現在のカウントも変える
           loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;//テキスト更新
         }
         hidePopupInputDiv();//テンキーを閉じる
@@ -5790,6 +5819,15 @@ popupViewFftMenu.addEventListener('click', async (e) => {//ポップアップメ
       showPopupSnapDiv(e.clientX, e.clientY);
       hidePopupViewFftMenu();
       break;
+    case 'levelMeterVisible':
+      levelMeterVisible = !levelMeterVisible;
+      if (levelMeterVisible) {
+        popupViewFftMenu.querySelector('[data-action="levelMeterVisible"]').classList.add('checked');
+      } else {
+        popupViewFftMenu.querySelector('[data-action="levelMeterVisible"]').classList.remove('checked');
+      }
+      if (!rafId) { draw(); }
+      break;
     case 'resetDrawMinY':
       for (let i = 0; i < minDrawY.length; i++) {minDrawY[i] = Infinity; minDrawLpcY[i] = Infinity;}
       if (!rafId) draw();
@@ -6179,6 +6217,47 @@ popupInfoTxtMenu.addEventListener('click', async (e) => {//ポップアップメ
       if (!rafId) draw();
       break;
   }
+});
+popupLevelMeterMenu.addEventListener('click', async (e) => {//ポップアップメニュークリック
+  const action = e.target.dataset.action;
+  if (!action) return;
+  const menuRect = popupLevelMeterMenu.getBoundingClientRect();
+  const subMenuX = menuRect.right - 1; 
+  switch (action) {
+    case 'fftTriggerdB':
+      keyInputDivSetting.labelTxt = "トリガレベル";
+      keyInputDivSetting.labelSubTxt = "";
+      keyInputDivSetting.nowValue = fftTriggerdB;
+      keyInputDivSetting.undoValue = fftTriggerdB;
+      keyInputDivSetting.homeValue = fftTriggerdBDefault;
+      keyInputDivSetting.uprLimit = viewMaxDecivelLimit;
+      keyInputDivSetting.lwrLimit = viewMinDecivelLimit;
+      keyInputDivSetting.digit = 1;
+      keyInputDivSetting.onConfirm = (value) => {
+        fftTriggerdB = value;//値セット
+
+        if (!rafId && fftModeName[fftMode] === 'trigger') {//停止中でトリガモードだったらレベル表示更新
+          loadingTxt.textContent = `トリガ : ${fftTriggerdB.toFixed(1)}dB`;
+        }
+      };
+      showPopupInputDiv(e.clientX, e.clientY);
+      hidePopupLevelMeterMenu();
+      break;
+    case 'levelMeterVisible':
+      levelMeterVisible = !levelMeterVisible;
+      if (levelMeterVisible) {
+        popupLevelMeterMenu.querySelector('[data-action="levelMeterVisible"]').classList.add('checked');
+      } else {
+        popupLevelMeterMenu.querySelector('[data-action="levelMeterVisible"]').classList.remove('checked');
+      }
+      if (!rafId) { draw(); }
+      break;
+  }
+  popupPlayMenu.querySelectorAll('div').forEach(item => {item.classList.remove('checked'); });//それ以外は外す
+  popupPlayMenu.querySelector('[data-action="fftSize"]').innerHTML = `FFTｻｲｽﾞ：${fftSizeSetting} <span>›</span>`;
+  popupPlayMenu.querySelector('[data-action="fftSmoothing"]').innerHTML = `変動の平滑化：${Math.round(fftSmoothingTimeConstantSetting * 1000) / 1000} <span>›</span>`;
+  popupPlayMenu.querySelector(`[data-action="${fftModeName[fftMode]}"]`).classList.add('checked');
+  if (!rafId) draw();
 });
 
 popupWindowMenu.addEventListener('click', async (e) => {//ポップアップメニュークリック
