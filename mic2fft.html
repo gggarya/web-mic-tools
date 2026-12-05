@@ -4694,7 +4694,13 @@ function hidePopupSdftOffMenu() { popupSdftOffMenu.classList.add('hidden');}//�
 function hidePopupWindowMenu() { popupWindowMenu.classList.add('hidden');}//ポップアップ消去
 function hidePopupInfoTxtMenu() { popupInfoTxtMenu.classList.add('hidden');}//ポップアップ消去
 
-function hidePopupInputDiv() { popupInputDiv.classList.add('hidden'); keyInputDivSetting.onConfirm = null;}//ポップアップ消去
+function hidePopupInputDiv() {
+  if (inputDivPushedAction) {//押したボタンを戻す
+    popupInputDiv.querySelector(`[data-action="${inputDivPushedAction}"]`).classList.remove("pushed");  
+    inputDivPushedAction = null;
+  }
+  popupInputDiv.classList.add('hidden'); keyInputDivSetting.onConfirm = null;
+}//ポップアップ消去
 function hidePopupSnapDiv() { popupSnapDiv.classList.add('hidden');}//ポップアップ消去
 function hidePopupSdftDiv() { popupSdftDiv.classList.add('hidden');}//ポップアップ消去
 function hidePopupCCorrectionDiv() { popupCCorrectionDiv.classList.add('hidden');}//ポップアップ消去
@@ -5272,9 +5278,11 @@ popupPlayMenu.addEventListener('click', async (e) => {//ポップアップメニ
       keyInputDivSetting.digit = 0;
       keyInputDivSetting.onConfirm = (value) => {
         const addNum = value - fftAveNumSetting;//変化量
+        const previousNumSetting = fftAveNumSetting;
         fftAveNumSetting = value;//値セット
         if (fftModeName[fftMode] === "average") {//今のモードがアベレージ
-          fftAveCountDown += addNum;//現在のカウントも変える
+          if (previousNumSetting === fftAveCountDown) fftAveCountDown = fftAveNumSetting;
+          else fftAveCountDown += addNum;//現在のカウントも変える
           loadingTxt.textContent = `${fftAveNumSetting - fftAveCountDown} / ${fftAveNumSetting}`;//テキスト更新
         }
         hidePopupInputDiv();//テンキーを閉じる
