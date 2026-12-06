@@ -847,6 +847,7 @@
 <div id="popupReferenceMenu" class="menu hidden" style="text-align: left;">
   <div data-action="fftTriggerdBVisible">ﾄﾘｶﾞdB表示</div>
   <div data-action="targetFreqVisible">ﾓﾆﾀ周波数表示</div>
+  <div data-action="fftDotVisible">binの点の表示</div>
   <div data-action="showBase">傾き補正を表示</div>
   <div data-action="showAve">平均線を表示</div>
   <div data-action="showBottom">底を繋いだ線</div>
@@ -1914,6 +1915,7 @@ let colorBeltSaturationBoost = true;//一番上のカラフル帯の彩度ブー
 let slidingDftLwrAddDecibelPerOct = true;//sdftの正規化にウェイトを加味するか
 let refLineHVisible = false;//参考線横
 let refLineVVisible = false;//参考線縦
+let fftDotVisible = true;//ドットを表示するか
 
 
 let animateFpsVisible = true;//InfoTxt,fps
@@ -4088,6 +4090,7 @@ function showRefLineMenu(x, y) {//参考線メニュー表示
     if (item.dataset.action === "showDrawMinLpcY" && fftMinLpcYVisible) item.classList.add('checked');//有効の時は✔
     if (item.dataset.action === "refLineHVisible" && refLineHVisible) item.classList.add('checked');//有効の時は✔
     if (item.dataset.action === "refLineVVisible" && refLineVVisible) item.classList.add('checked');//有効の時は✔
+    if (item.dataset.action === "fftDotVisible" && fftDotVisible) item.classList.add('checked');//有効の時は✔
   });
 }
 function showColorMapMenu(x, y) {//カラーマップメニュー表示
@@ -4322,7 +4325,6 @@ function showPopupLevelMeterMenu(x, y) {//プレイメニュー表示
   popupLevelMeterMenu.querySelector('[data-action="fftTriggerdB"]').innerHTML = `トリガdB：${fftTriggerdB.toFixed(1)} <span>🔢</span>`;
   fitMenuInViewportAndRemoveHide(popupLevelMeterMenu);
 }
-
 
 let keyInputDivSetting = {//キー入力用変数
   nowValue: 0,
@@ -5119,6 +5121,11 @@ refLineMenu.addEventListener('click', async (e) => {//ポップアップメニ�
       refLineVVisible = !refLineVVisible;
       drawFftOverLay();//グリッド線を更新
       break;
+    case 'fftDotVisible':
+      fftDotVisible = !fftDotVisible;
+      if (!rafId) draw();
+      break;
+
   }
   refLineMenu.querySelectorAll('div').forEach(item => {
     item.classList.remove('checked');//それ以外は外す
@@ -5131,6 +5138,7 @@ refLineMenu.addEventListener('click', async (e) => {//ポップアップメニ�
     if (item.dataset.action === "showDrawMinLpcY" && fftMinLpcYVisible) item.classList.add('checked');//有効の時は✔
     if (item.dataset.action === "refLineHVisible" && refLineHVisible) item.classList.add('checked');//有効の時は✔
     if (item.dataset.action === "refLineVVisible" && refLineVVisible) item.classList.add('checked');//有効の時は✔
+    if (item.dataset.action === "fftDotVisible" && fftDotVisible) item.classList.add('checked');//有効の時は✔
   });
 
   if (!rafId) draw();
@@ -9942,7 +9950,7 @@ function drawFftLine() {//FFT線作図
     vLineCounter++;
     if (previousX <= tmpX - stepLineNum) {//違う列に移った
 //      ctxFft.globalAlpha = Math.pow(stepLineNum / vLineCounter, 0.5);
-      ctxFft.lineWidth = Math.pow(stepLineNum / vLineCounter, 0.5);//線の密度で太さを変える
+      ctxFft.lineWidth = Math.pow(stepLineNum / vLineCounter, 0.7);//線の密度で太さを変える
       ctxFft.stroke();
       ctxFft.beginPath();
       if (y >= 0) ctxFft.moveTo(tmpX, fftViewZeroY + y);
@@ -9958,25 +9966,34 @@ function drawFftLine() {//FFT線作図
   ctxFft.lineWidth = Math.pow(stepLineNum / vLineCounter, 0.5);//線の密度で太さを変える
   ctxFft.stroke();
   ctxFft.restore();
-  ctxFft.fillStyle = "#8f8";
-  for (let i = 0; i < splineDotIndex; i++) {//点をうつ
-    const freq = (i + viewMinBinIndex) * fftBinFreq;
-    const x = freqToX(freq);
-    const y = (viewMaxDecivel - fftResultSub[i] - getXWeightingDb(x | 0)) * YPerDecivel;
-    if (y > 0 && y <= fftViewH) ctxFft.fillRect(x - 1, fftViewZeroY + y - 1, 2, 2);
-    if (spectro1LineY[x | 0] > y) spectro1LineY[x | 0] = y;//ｙが小さいほうがdB的に大きいので小さい方をとる
-    if (!isNaN(y)) minDrawY[x | 0] = Math.min(minDrawY[x | 0], y);
-//    if (isNaN(minDrawY[x | 0])) minDrawY[x | 0] = Infinity;//開始時にスプライン部分がNaNになっていることがある。それをここでリセット
-  }
-//  ctxFft.fillStyle = "#8f8";
-  for (let i = splineDotIndex; i < splineEndIndex; i++) {//点をうつ
-    const freq = (i + viewMinBinIndex) * fftBinFreq;
-    const x = freqToX(freq);
-    const y = (viewMaxDecivel - fftResultSub[i] - getXWeightingDb(x | 0)) * YPerDecivel;
-//    if (y > 0 && y <= fftViewH) ctxFft.fillRect(x, fftViewZeroY + y, 1, 1);
-    if (spectro1LineY[x | 0] > y) spectro1LineY[x | 0] = y;//ｙが小さいほうがdB的に大きいので小さい方をとる
-    if (!isNaN(y)) minDrawY[x | 0] = Math.min(minDrawY[x | 0], y);
-//    if (isNaN(minDrawY[x | 0])) minDrawY[x | 0] = Infinity;//開始時にスプライン部分がNaNになっていることがある。それをここでリセット
+
+//let fftDotVisible = true;//ドットを表示するか
+
+  if (fftDotVisible) {
+    ctxFft.fillStyle = "#8f8";
+    for (let i = 0; i < splineDotIndex; i++) {//点をうつ
+      const freq = (i + viewMinBinIndex) * fftBinFreq;
+      const x = freqToX(freq);
+      const y = (viewMaxDecivel - fftResultSub[i] - getXWeightingDb(x | 0)) * YPerDecivel;
+      if (y > 0 && y <= fftViewH) ctxFft.fillRect(x - 1, fftViewZeroY + y - 1, 2, 2);
+      if (spectro1LineY[x | 0] > y) spectro1LineY[x | 0] = y;//ｙが小さいほうがdB的に大きいので小さい方をとる
+      if (!isNaN(y)) minDrawY[x | 0] = Math.min(minDrawY[x | 0], y);
+    }
+    for (let i = splineDotIndex; i < splineEndIndex; i++) {//midDrawYのみ更新
+      const freq = (i + viewMinBinIndex) * fftBinFreq;
+      const x = freqToX(freq);
+      const y = (viewMaxDecivel - fftResultSub[i] - getXWeightingDb(x | 0)) * YPerDecivel;
+      if (spectro1LineY[x | 0] > y) spectro1LineY[x | 0] = y;//ｙが小さいほうがdB的に大きいので小さい方をとる
+      if (!isNaN(y)) minDrawY[x | 0] = Math.min(minDrawY[x | 0], y);
+    }
+  } else {
+    for (let i = 0; i < splineEndIndex; i++) {//midDrawYのみ更新
+      const freq = (i + viewMinBinIndex) * fftBinFreq;
+      const x = freqToX(freq);
+      const y = (viewMaxDecivel - fftResultSub[i] - getXWeightingDb(x | 0)) * YPerDecivel;
+      if (spectro1LineY[x | 0] > y) spectro1LineY[x | 0] = y;//ｙが小さいほうがdB的に大きいので小さい方をとる
+      if (!isNaN(y)) minDrawY[x | 0] = Math.min(minDrawY[x | 0], y);
+    }
   }
   ctxFft.restore();
 
