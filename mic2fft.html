@@ -877,6 +877,7 @@
   <div data-action="greenStops">黒～緑</div>
   <div data-action="comparatorMono2Stops">白黒２値</div>
   <div data-action="comparatorHue3Stops">青黄赤３値</div>
+  <div data-action="iceFireComparator5">氷＆炎５値</div>
   <hr  style="border: none; border-top: 0.5px solid #666; margin: 0px 0px;">
   <div data-action="colorMapVisible">スケール表示</div>
   <div data-action="contrastInput">偏らせる<span>🔢</span></div>
@@ -2088,6 +2089,18 @@ const comparatorHue3Stops = [
   [0.659, [245, 213,  71]],
   [0.66, [215,  71,  50]],
   [1.00, [215,  71,  50]]
+];
+const iceFireComparator5 = [
+  [0.00, [ 16,  25,  79]],  // 紺
+  [0.199, [ 16,  25,  79]],  // 紺
+  [0.20, [ 56,  92, 181]],  // 青
+  [0.399, [ 56,  92, 181]],  // 青
+  [0.40, [243, 243, 245]],  // 白
+  [0.599, [243, 243, 245]],  // 白
+  [0.60, [255, 184,  63]],  // 黄
+  [0.799, [255, 184,  63]],  // 黄
+  [0.80, [229,  34,  39]],   // 赤
+  [1.00, [229,  34,  39]]   // 赤
 ];
 const greenStops = [
   [0.0,[0,0,0]],
@@ -5218,6 +5231,10 @@ colorMapMenu.addEventListener('click', async (e) => {//ポップアップメニ�
     case 'comparatorMono2Stops':
       nowColorMap = "comparatorMono2Stops";
       nowStops = comparatorMono2Stops;
+      break;
+    case 'iceFireComparator5':
+      nowColorMap = "iceFireComparator5";
+      nowStops = iceFireComparator5;
       break;
     case 'colorMapVisible':
       colorMapVisible = !colorMapVisible;
@@ -9990,7 +10007,7 @@ function drawFftLine() {//FFT線作図
     vLineCounter++;
     if (previousX <= tmpX - stepLineNum) {//違う列に移った
 //      ctxFft.globalAlpha = Math.pow(stepLineNum / vLineCounter, 0.5);
-      ctxFft.lineWidth = Math.pow(stepLineNum / vLineCounter, 0.7);//線の密度で太さを変える
+      ctxFft.lineWidth = Math.pow(stepLineNum / vLineCounter, 0.25);//線の密度で太さを変える
       ctxFft.stroke();
       ctxFft.beginPath();
       if (y >= 0) ctxFft.moveTo(tmpX, fftViewZeroY + y);
